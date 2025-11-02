@@ -1,349 +1,826 @@
 "use client";
-import "@copilotkit/react-ui/styles.css";
-import { MessagesProps, CopilotSidebar, AssistantMessageProps, Markdown, useChatContext } from "@copilotkit/react-ui";
-import { CopilotKitCSSProperties } from "@copilotkit/react-ui";
 
+import "@copilotkit/react-ui/styles.css";
+import {
+  CopilotSidebar,
+  AssistantMessageProps,
+  Markdown,
+  useChatContext,
+  UserMessageProps
+} from "@copilotkit/react-ui";
+import { useCoAgent, useCoAgentStateRender } from "@copilotkit/react-core";
+import { CopilotKitCSSProperties } from "@copilotkit/react-ui";
+import Dashboard from "./component/dashboard";
+import React, {useEffect} from 'react';
+import { CopilotChat, CopilotPopup } from "@copilotkit/react-ui";
+// import { useCopilotChatHeadless_components } from "@copilotkit/react-core";
+import { useState } from 'react';
+import { Components } from 'react-markdown'; 
+import { useSession } from "./context/SessionContext";
+
+// Define the agent state type based on your actual state structure
+type VannaConversationStep = {
+  df?: string;
+  sql?: string;
+  columns?: string[];
+  row_count?: number;
+  timestamp?: string;
+};
+
+// type VannaArtifact = {
+//   mime_type: string;
+//   data: bytes;
+// };
+
+type VannaConversation = {
+  id: string;
+  steps: {
+    "1_sql_generated"?: VannaConversationStep;
+    "2_sql_executed"?: VannaConversationStep;
+    "3_plot_code_generated"?: any;
+    "4_figure_created"?: any;
+  };
+  artifact?: any;
+  question?: string;
+  timestamp?: string;
+};
+
+type AgentState = {
+  vanna_conversations?: {
+    current_id?: string;
+    conversations?: {
+      [key: string]: VannaConversation;
+    };
+  };
+};
+
+
+// Custom Assistant Message Component
+// Custom Assistant Message Component
 const CustomAssistantMessage = (props: AssistantMessageProps) => {
   const { icons } = useChatContext();
-  const { message, isLoading, rawData} = props;
-  const messageStyles = "px-4 rounded-xl pt-2";
+  const { message, isLoading, rawData } = props;
+  const messageStyles = "px-4 rounded-xl pt-2 mb-5";
+  const [isStateOpen, setIsStateOpen] = useState(false);
+
+  // Custom markdown components with overflow handling
+  const markdownComponents = {
+    pre: (props: any) => (
+      <pre
+        {...props}
+        style={{ overflow: 'auto', maxWidth: '100%' }}
+        className="overflow-auto max-w-full"
+      />
+    ),
+    code: (props: any) => (
+      <code
+        {...props}
+        style={{ overflow: 'auto', maxWidth: '100%' }}
+        className="overflow-auto max-w-full"
+      />
+    ),
+    table: (props: any) => (
+      <div style={{ overflow: 'auto', maxWidth: '100%' }} className="overflow-auto max-w-full">
+        <table {...props} />
+      </div>
+    ),
+  };
 
   return (
-    <div className="py-2">
-      <div className="flex items-start flex-col">
-        <div className={messageStyles}>
-          {message && <Markdown content={message.content || ""} /> }
-          {isLoading && icons.spinnerIcon}
+    <div className="flex flex-col gap-2">
+      <div className={messageStyles}>
+        <div 
+          className="flex items-start gap-2 max-w-full overflow-auto break-words" 
+          style={{ minWidth: 0, overflow: 'auto' }}
+        >
+          {message && (
+            <Markdown 
+              content={message.content || ""} 
+              components={markdownComponents}
+            />
+          )}
         </div>
-        {/* {rawData?.toolCalls && rawData.toolCalls.length > 0 && (
-          <div style={{color:'yellow', border: 'yellow', marginTop: '10px', padding: '10px', backgroundColor: '#333'}}>
-            <pre>{JSON.stringify(rawData.toolCalls.map((x: { function: Array<Map<string,string>>; }) => x.function), null, 2)}</pre>
+
+        {rawData?.toolCalls && rawData.toolCalls.length > 0 && (
+          <div className="mt-2 p-3 bg-gray-100 rounded-lg border border-gray-300 cursor-pointer">
+            <div
+              className="flex justify-between items-center"
+              onClick={() => setIsStateOpen(!isStateOpen)}
+            >
+              <p className="font-semibold text-gray-800">
+                Tool Calls:
+              </p>
+              <span className="text-gray-600 text-sm transform transition-transform duration-300">
+                {isStateOpen ? '▲' : '▼'}
+              </span>
+            </div>
+
+            {isStateOpen && (
+              <pre className="text-xs overflow-auto bg-white p-2 mt-1 rounded text-gray-700 max-h-60">
+                {JSON.stringify(
+                  rawData.toolCalls.map((x: any) => x.function),
+                  null,
+                  2
+                )}
+              </pre>
+            )}
           </div>
         )}
+
         {rawData?.state && (
-          <div style={{color:'yellow', border: 'yellow', marginTop: '10px', padding: '10px', backgroundColor: '#333'}}>
-              <pre>{JSON.stringify(rawData.state, null, 2)}</pre>
+          <div className="mt-2 p-3 bg-gray-100 rounded-lg border border-gray-300 cursor-pointer">
+            <div
+              className="flex justify-between items-center"
+              onClick={() => setIsStateOpen(!isStateOpen)}
+            >
+              <p className="font-semibold text-gray-800">
+                Agent State
+              </p>
+              <span className="text-gray-600 text-sm transform transition-transform duration-300">
+                {isStateOpen ? '▲' : '▼'}
+              </span>
+            </div>
+
+            {isStateOpen && (
+              <pre className="text-xs overflow-auto bg-white p-2 mt-2 rounded text-gray-800 max-h-60">
+                {JSON.stringify(rawData.state, null, 2)}
+              </pre>
+            )}
           </div>
         )}
+        {isLoading && icons.spinnerIcon}
       </div>
     </div>
-  ); */}
-   </div>
+  ); 
+};
+
+const CustomUserMessage = (props: UserMessageProps) => {
+  const wrapperStyles = "flex items-center gap-2 justify-end mb-4";
+  const messageStyles = "bg-blue-500 text-white py-2 px-4 rounded-xl break-words flex-shrink-0 max-w-[80%]";
+
+  return (
+    <div className={wrapperStyles}>
+      <div className={messageStyles}>{props.message?.content}</div>
     </div>
   );
 };
 
-function Dashboard() {
-  return (
-    <div className="flex h-screen bg-background font-sans text-foreground">
-      {/* Sidebar */}
-      <aside className="w-64 bg-card flex flex-col p-6 border-r border-border">
-        <div className="flex items-center mb-10">
-          <img 
-            alt="AI VEVA Logo" 
-            className="h-10 w-10 mr-2" 
-            src="https://lh3.googleusercontent.com/aida-public/AB6AXuD6KIBi4tM0e4C1VokR8K-PqLM89KrIZV9KRKSqBuOd3BdY-KK_DuPBoGyWNOWFvgWGtvnqLxE1AC2VEbtO4-WFnJNxMFgeJJsw6dZd6ZoYcnTdCv6ovjHeUDHW6kQrIFxl9d8UN0R1400y3svut0mksRzFwssRDqxCMOBfVv0Ig1LdVokftEQvorCBDqW1FmaxhkSdfK5NCGHTXlDUcwh0YU2hvOJEsa_PAL_7BfHM6WEC6xa3TDCErrsyNRoBcmx7Wk1feUXF6MTl"
+
+// Replace your VannaStateDisplay function with this optimized version:
+
+function VannaStateDisplay() {
+  const { state } = useCoAgent<AgentState>({
+    name: "data_agent",
+    initialState: {
+      vanna_conversations: {
+        current_id: "",
+        conversations: {}
+      }
+    }
+  });
+
+  const [isOpen, setIsOpen] = useState(true);
+  const [position, setPosition] = useState({ x: 100, y: 20 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+
+  // ✅ Remove all console.logs to prevent render loop
+  // Only add them temporarily for debugging if needed
+
+  // Get current conversation - use useMemo to prevent recalculation
+  const currentConversation = React.useMemo(() => {
+    const currentId = state?.vanna_conversations?.current_id;
+    return currentId
+      ? state?.vanna_conversations?.conversations?.[currentId]
+      : null;
+  }, [state]);
+
+  // Mouse handlers for dragging
+  const handleMouseDown = React.useCallback((e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('.drag-handle')) {
+      setIsDragging(true);
+      setDragOffset({
+        x: e.clientX - position.x,
+        y: e.clientY - position.y
+      });
+    }
+  }, [position]);
+
+  const handleMouseUp = React.useCallback(() => {
+    setIsDragging(false);
+  }, []);
+
+  const handleMouseMove = React.useCallback((e: MouseEvent) => {
+    if (isDragging) {
+      setPosition({
+        x: e.clientX - dragOffset.x,
+        y: e.clientY - dragOffset.y
+      });
+    }
+  }, [isDragging, dragOffset]);
+
+  // Add/remove event listeners
+  React.useEffect(() => {
+    if (isDragging) {
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', handleMouseUp);
+      return () => {
+        window.removeEventListener('mousemove', handleMouseMove);
+        window.removeEventListener('mouseup', handleMouseUp);
+      };
+    }
+  }, [isDragging, handleMouseMove, handleMouseUp]);
+
+  if (!currentConversation) {
+    return null;
+  }
+
+  const sqlGenerated = currentConversation.steps?.["1_sql_generated"];
+  const sqlExecuted = currentConversation.steps?.["2_sql_executed"];
+
+  // Minimized button
+  if (!isOpen) {
+    return (
+      <button
+        onClick={() => setIsOpen(true)}
+        className="fixed bottom-4 left-4 z-50 bg-purple-600 hover:bg-purple-700 text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-2 transition-all duration-200 hover:scale-105"
+      >
+        <svg
+          className="w-5 h-5"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
           />
-          <div>
-            <h1 className="text-xl font-bold text-foreground">AI VEVA</h1>
-            <p className="text-xs text-text-secondary">Seamless Manufacturing</p>
-          </div>
-        </div>
-        
-        <nav className="flex-grow">
-          <h2 className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-4">General</h2>
-          <ul>
-            <li className="mb-2">
-              <a className="flex items-center p-2 rounded-lg bg-foreground text-background" href="#">
-                <span className="material-icons mr-3">dashboard</span>
-                <span>Dashboard</span>
-              </a>
-            </li>
-            <li className="mb-2">
-              <a className="flex items-center p-2 rounded-lg text-text-secondary hover:bg-card-hover" href="#">
-                <span className="material-icons mr-3">inventory_2</span>
-                <span>Inventory</span>
-              </a>
-            </li>
-            <li className="mb-2">
-              <a className="flex items-center p-2 rounded-lg text-text-secondary hover:bg-card-hover" href="#">
-                <span className="material-icons mr-3">calendar_today</span>
-                <span>Planning</span>
-              </a>
-            </li>
-            <li className="mb-2">
-              <a className="flex items-center p-2 rounded-lg text-text-secondary hover:bg-card-hover" href="#">
-                <span className="material-icons mr-3">trending_up</span>
-                <span>Cost Tracking</span>
-              </a>
-            </li>
-            <li className="mb-2">
-              <a className="flex items-center p-2 rounded-lg text-text-secondary hover:bg-card-hover" href="#">
-                <span className="material-icons mr-3">assessment</span>
-                <span>Reports</span>
-              </a>
-            </li>
-            <li className="mb-2">
-              <a className="flex items-center p-2 rounded-lg text-text-secondary hover:bg-card-hover" href="#">
-                <span className="material-icons mr-3">assistant</span>
-                <span>AI Assistant</span>
-              </a>
-            </li>
-          </ul>
-          
-          <h2 className="text-xs font-semibold text-text-secondary uppercase tracking-wider mt-10 mb-4">Support</h2>
-          <ul>
-            <li className="mb-2">
-              <a className="flex items-center p-2 rounded-lg text-text-secondary hover:bg-card-hover" href="#">
-                <span className="material-icons mr-3">settings</span>
-                <span>Settings</span>
-              </a>
-            </li>
-            <li className="mb-2">
-              <a className="flex items-center p-2 rounded-lg text-text-secondary hover:bg-card-hover" href="#">
-                <span className="material-icons mr-3">logout</span>
-                <span>Log Out</span>
-              </a>
-            </li>
-          </ul>
-        </nav>
-        
-        <div className="mt-auto">
-          <div className="flex space-x-4 mb-4">
-            <a className="text-text-secondary hover:text-foreground" href="#">
-              <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M22.675 0h-21.35C.59 0 0 .59 0 1.325v21.35C0 23.41.59 24 1.325 24H12.82v-9.29H9.692v-3.622h3.128V8.413c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116c.735 0 1.325-.59 1.325-1.325V1.325C24 .59 23.41 0 22.675 0z"></path></svg>
-            </a>
-            <a className="text-text-secondary hover:text-foreground" href="#">
-              <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M24 4.557c-.883.392-1.832.656-2.828.775 1.017-.609 1.798-1.574 2.165-2.724-.951.564-2.005.974-3.127 1.195-.897-.957-2.178-1.555-3.594-1.555-3.179 0-5.515 2.966-4.797 6.045-4.091-.205-7.719-2.165-10.148-5.144-.424.727-.666 1.581-.666 2.477 0 1.62.823 3.055 2.072 3.882-.76-.025-1.475-.232-2.104-.577v.058c0 2.263 1.606 4.148 3.738 4.573-.39.106-.803.163-1.227.163-.3 0-.593-.028-.877-.082.592 1.854 2.308 3.204 4.343 3.242-1.594 1.248-3.604 1.992-5.786 1.992-.375 0-.746-.022-1.112-.065 2.062 1.32 4.512 2.088 7.14 2.088 8.564 0 13.255-7.098 13.255-13.254 0-.202-.005-.403-.014-.602A9.46 9.46 0 0024 4.557z"></path></svg>
-            </a>
-          </div>
-          <p className="text-xs text-text-secondary">Privacy Policy</p>
-          <p className="text-xs text-text-secondary">Terms &amp; Conditions</p>
-          <p className="text-xs text-text-secondary mt-2">© 2025</p>
-        </div>
-      </aside>
+        </svg>
+        <span className="font-semibold">Query Results</span>
+        {sqlExecuted?.row_count !== undefined && (
+          <span className="bg-purple-800 px-2 py-0.5 rounded text-xs">
+            {sqlExecuted.row_count} rows
+          </span>
+        )}
+      </button>
+    );
+  }
 
-      {/* Main Content */}
-      <main className="flex-1 p-8 overflow-y-auto">
-        {/* Header */}
-        <header className="flex justify-between items-center mb-8">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground">Welcome Back, Amirah</h1>
-            <p className="text-text-secondary">Here are your daily updates</p>
-          </div>
-          <div className="flex items-center space-x-4">
-            <div className="relative">
-              <span className="material-icons absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary">search</span>
-              <input 
-                className="bg-card border border-border rounded-full py-2 pl-10 pr-4 text-foreground focus:outline-none focus:ring-2 focus:ring-black" 
-                placeholder="Search" 
-                type="text"
+  // Full draggable overlay
+  return (
+    <div
+      className="fixed z-50 w-full max-w-2xl"
+      style={{
+        left: `${position.x}px`,
+        top: `${position.y}px`,
+        cursor: isDragging ? 'grabbing' : 'default'
+      }}
+      onMouseDown={handleMouseDown}
+    >
+      {/* Rest of the component JSX remains the same */}
+      <div className="bg-white rounded-lg shadow-2xl border border-gray-200 overflow-hidden">
+        <div className="drag-handle bg-gradient-to-r from-purple-600 to-blue-600 px-4 py-3 flex items-center justify-between cursor-grab active:cursor-grabbing">
+          <h2 className="text-white font-semibold flex items-center gap-2 select-none">
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
               />
-            </div>
-            <button className="p-2 rounded-full bg-card text-text-secondary border border-border">
-              <span className="material-icons">notifications</span>
-            </button>
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-full bg-gray-300"></div>
-              <div>
-                <p className="font-semibold text-foreground">Amirah</p>
-                <p className="text-xs text-text-secondary">Production Manager</p>
-              </div>
-            </div>
-          </div>
-        </header>
-
-        {/* Production Schedule */}
-        <section className="bg-card p-6 rounded-lg mb-8 border border-border">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-xl font-bold text-foreground">Production Schedule</h2>
-            <div className="flex items-center space-x-2">
-              <button className="bg-card-hover text-foreground px-3 py-1 rounded-md text-sm border border-border">Today</button>
-              <select className="bg-card-hover text-foreground px-3 py-1 rounded-md text-sm border-border border focus:ring-0">
-                <option>Sep</option>
-              </select>
-              <select className="bg-card-hover text-foreground px-3 py-1 rounded-md text-sm border-border border focus:ring-0">
-                <option>2023</option>
-              </select>
-              <button className="bg-foreground text-background px-3 py-1 rounded-md text-sm flex items-center">
-                <span className="material-icons text-sm mr-1">filter_alt</span>
-                Filter
-              </button>
-            </div>
-          </div>
-          
-          <div className="flex justify-between items-center mb-4">
-            <div className="flex items-center space-x-4 text-xs text-text-secondary">
-              <span>Legend:</span>
-              <div className="flex items-center">
-                <div className="w-3 h-3 rounded-sm bg-green-500 mr-1"></div>
-                Unsweetened Chocolate
-              </div>
-              <div className="flex items-center">
-                <div className="w-3 h-3 rounded-sm bg-blue-500 mr-1"></div>
-                Milk Chocolate
-              </div>
-              <div className="flex items-center">
-                <div className="w-3 h-3 rounded-sm bg-purple-500 mr-1"></div>
-                Dark Chocolate
-              </div>
-              <div className="flex items-center">
-                <div className="w-3 h-3 rounded-sm bg-yellow-300 mr-1"></div>
-                White Chocolate
-              </div>
-            </div>
-            <button className="bg-green-500 text-white px-4 py-2 rounded-md text-sm">Change Schedule</button>
-          </div>
-          
-          <div className="grid grid-cols-7 gap-1 text-center text-sm">
-            <div className="text-text-secondary font-semibold py-2">Mon</div>
-            <div className="text-text-secondary font-semibold py-2">Tue</div>
-            <div className="text-text-secondary font-semibold py-2">Wed</div>
-            <div className="text-text-secondary font-semibold py-2">Thu</div>
-            <div className="text-text-secondary font-semibold py-2">Fri</div>
-            <div className="text-text-secondary font-semibold py-2">Sat</div>
-            <div className="text-text-secondary font-semibold py-2">Sun</div>
-            
-            <div className="py-2 text-text-secondary">28</div>
-            <div className="py-2 text-text-secondary">29</div>
-            <div className="py-2 text-text-secondary">30</div>
-            <div className="py-2 text-text-secondary">31</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">1</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">2</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">3</div>
-            
-            <div className="bg-card-hover rounded-md py-2 text-foreground">4</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">5</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">6</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">7</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">8</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">9</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">10</div>
-            
-            <div className="bg-yellow-400 rounded-md py-2 text-black relative">
-              11
-              <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
-            </div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">12</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">13</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">14</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">15</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">16</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">17</div>
-            
-            <div className="bg-card-hover rounded-md py-2 text-foreground">18</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">19</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">20</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">21</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">22</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">23</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">24</div>
-            
-            <div className="bg-card-hover rounded-md py-2 text-foreground">25</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">26</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">27</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">28</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">29</div>
-            <div className="bg-card-hover rounded-md py-2 text-foreground">30</div>
-            <div className="py-2 text-text-secondary">1</div>
-          </div>
-        </section>
-
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
-          {/* Production Volume */}
-          <div className="bg-card p-6 rounded-lg border border-border">
-            <h3 className="text-lg font-bold text-foreground mb-4">Production Volume</h3>
-            <p className="text-2xl font-bold text-foreground">
-              9,040 kg <span className="text-green-500 text-sm">+3.6%</span>
-            </p>
-          </div>
-
-          {/* Downtime */}
-          <div className="bg-card p-6 rounded-lg border border-border">
-            <h3 className="text-lg font-bold text-foreground mb-4">Downtime</h3>
-            <p className="text-2xl font-bold text-foreground">
-              4h 10m <span className="text-green-500 text-sm">+5.7%</span>
-            </p>
-          </div>
-
-          {/* Machines Active */}
-          <div className="bg-card p-6 rounded-lg border border-border">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-bold text-foreground">Machines Active</h3>
-              <span className="text-red-500 font-bold text-xs">LIVE</span>
-            </div>
-            <p className="text-2xl font-bold text-foreground">17 / 20</p>
-          </div>
+            </svg>
+            Query Results
+            <span className="text-xs text-purple-200 font-normal ml-2">(drag to move)</span>
+          </h2>
+          <button
+            onClick={() => setIsOpen(false)}
+            className="text-white hover:bg-white/20 rounded-full p-1 transition-colors duration-200"
+          >
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
+            </svg>
+          </button>
         </div>
 
-        {/* Material Inventory */}
-        <section className="bg-card p-6 rounded-lg border border-border">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-xl font-bold text-foreground">Material Inventory Overview</h2>
-            <button className="bg-foreground text-background px-3 py-1 rounded-md text-sm flex items-center">
-              <span className="material-icons text-sm mr-1">filter_alt</span>
-              Filter
-            </button>
+        <div className="max-h-[60vh] overflow-y-auto p-4 space-y-3">
+          {currentConversation.question && (
+            <div className="bg-purple-50 border border-purple-200 rounded-lg p-3">
+              <h3 className="font-semibold text-purple-900 text-sm mb-1">
+                Question:
+              </h3>
+              <p className="text-sm text-purple-800">
+                {currentConversation.question}
+              </p>
+            </div>
+          )}
+
+          {sqlGenerated?.sql && (
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+              <h3 className="font-semibold text-blue-900 text-sm mb-2">
+                Generated SQL:
+              </h3>
+              <pre className="text-xs bg-white p-2 text-blue-900 rounded overflow-auto border border-blue-100">
+                {sqlGenerated.sql}
+              </pre>
+              {sqlGenerated.timestamp && (
+                <p className="text-xs text-blue-600 mt-1">
+                  {new Date(sqlGenerated.timestamp).toLocaleString()}
+                </p>
+              )}
+            </div>
+          )}
+
+          {sqlExecuted && (
+            <div className="bg-green-50 border border-green-200 rounded-lg p-3">
+              <h3 className="font-semibold text-green-900 text-sm mb-2">
+                Query Results:
+              </h3>
+
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="font-medium text-green-700">Rows:</span>
+                  <span className="text-green-900">{sqlExecuted.row_count ?? 0}</span>
+                </div>
+
+                {sqlExecuted.columns && sqlExecuted.columns.length > 0 && (
+                  <div>
+                    <p className="font-medium text-green-700 text-sm mb-1">
+                      Columns:
+                    </p>
+                    <div className="flex flex-wrap gap-1">
+                      {sqlExecuted.columns.map((col) => (
+                        <span
+                          key={col}
+                          className="px-2 py-0.5 bg-green-100 text-green-800 text-xs rounded"
+                        >
+                          {col}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {sqlExecuted.df && (
+                  <div>
+                    <p className="font-medium text-green-700 text-sm mb-1">
+                      Data:
+                    </p>
+                    <pre className="text-xs bg-white text-green-700 p-2 rounded overflow-auto max-h-40 border border-green-100">
+                      {JSON.stringify(JSON.parse(sqlExecuted.df), null, 2)}
+                    </pre>
+                  </div>
+                )}
+
+                {sqlExecuted.row_count === 0 && (
+                  <div className="text-sm text-green-600 italic">
+                    No records found matching the criteria.
+                  </div>
+                )}
+
+                {sqlExecuted.timestamp && (
+                  <p className="text-xs text-green-600 mt-1">
+                    Executed: {new Date(sqlExecuted.timestamp).toLocaleString()}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="text-xs text-gray-500 text-center">
+            Conversation ID: {currentConversation.id}
           </div>
-          <table className="w-full text-sm text-left text-text-secondary">
-            <thead className="text-xs uppercase bg-card-hover text-text-secondary">
-              <tr>
-                <th scope="col" className="px-6 py-3">Item</th>
-                <th scope="col" className="px-6 py-3">Supplier</th>
-                <th scope="col" className="px-6 py-3">Manufacturing Date</th>
-                <th scope="col" className="px-6 py-3">Expiration Date</th>
-                <th scope="col" className="px-6 py-3">Quantity</th>
-                <th scope="col" className="px-6 py-3">Stock Level</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr className="bg-card border-b border-border">
-                <td className="px-6 py-4 font-medium text-foreground whitespace-nowrap">Cocoa Beans</td>
-                <td className="px-6 py-4">Mueller Inc.</td>
-                <td className="px-6 py-4">01 Mar 2024</td>
-                <td className="px-6 py-4">01 Mar 2025</td>
-                <td className="px-6 py-4">10,000 kg</td>
-                <td className="px-6 py-4">
-                  <span className="bg-green-100 text-green-800 text-xs font-medium mr-2 px-2.5 py-0.5 rounded-full dark:bg-green-900 dark:text-green-300">Full</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </section>
-      </main>
+        </div>
+      </div>
     </div>
   );
 }
 
-export default function YourApp() {
-    return (
-        <main>
-        <h1>
-          <Dashboard/>
-        </h1>
-        <div style={
-          {
-            "--copilot-kit-primary-color": "#ffffffff",
-            "--copilot-kit-background-color": "#222222",
-            "--copilot-kit-contrast-color": "#000000ff",
-            "--copilot-kit-secondary-color": "#c9c9c9ff",
-            "--copilot-kit-secondary-contrast-color": "#ffffffff",
-            "--copilot-kit-separator-color": "#878787ff",
-            "--copilot-kit-muted-color": "#ffffffff",
-            "--copilot-kit-error-background": "#222222",
+// Replace the entire VannaArtifactDisplay function with this fixed version:
+function VannaArtifactDisplay() {
+  // Get session data from context
+  const { userId, sessionId } = useSession();
+  
+  const { state } = useCoAgent<AgentState>({
+    name: "data_agent",
+    initialState: {
+      vanna_conversations: {
+        current_id: "",
+        conversations: {}
+      }
+    }
+  });
 
-          } as CopilotKitCSSProperties
-          
-        }>
-        <CopilotSidebar 
-            labels={{
-                title: "Manufacturing Data Agent",
-                initial: "Hi! I'm connected to an agent. How can I help?",
-            }}
-            AssistantMessage={CustomAssistantMessage}
-        />
-        </div>
-        </main>
+  // Local state for the fetched image
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Drag and Toggle State
+  const [isOpen, setIsOpen] = useState(true);
+  const [position, setPosition] = useState({ x: 100, y: 450 }); 
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+
+  // Get current conversation and artifact filename - use useMemo to prevent recalculation
+  const currentConversation = React.useMemo(() => {
+    const currentId = state?.vanna_conversations?.current_id;
+    return currentId
+      ? state?.vanna_conversations?.conversations?.[currentId]
+      : null;
+  }, [state]);
+
+const filename = React.useMemo(() => {
+    const artifact = currentConversation?.artifact;
+
+    if (typeof artifact === 'string') {
+        // If the agent sends the filename directly as a string
+        return artifact; 
+    }
+    if (typeof artifact === 'object' && artifact !== null && artifact.filename) {
+        // If the agent sends the filename inside a nested object (as your type definition suggests)
+        return artifact.filename;
+    }
+    // Fallback to check the steps, as a safety (though your state shows 'artifact' is set directly)
+    if (currentConversation?.steps?.["4_figure_created"]?.filename) {
+        return currentConversation.steps["4_figure_created"].filename;
+    }
+    
+    return null; // Return null if not found
+}, [currentConversation]);
+
+  // Mouse handlers for dragging
+  const handleMouseDown = React.useCallback((e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('.drag-handle')) {
+      setIsDragging(true);
+      setDragOffset({
+        x: e.clientX - position.x,
+        y: e.clientY - position.y
+      });
+    }
+  }, [position]);
+
+  const handleMouseUp = React.useCallback(() => {
+    setIsDragging(false);
+  }, []);
+
+  const handleMouseMove = React.useCallback((e: MouseEvent) => {
+    if (isDragging) {
+      setPosition({
+        x: e.clientX - dragOffset.x,
+        y: e.clientY - dragOffset.y
+      });
+    }
+  }, [isDragging, dragOffset]);
+
+  React.useEffect(() => {
+    if (isDragging) {
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', handleMouseUp);
+      return () => {
+        window.removeEventListener('mousemove', handleMouseMove);
+        window.removeEventListener('mouseup', handleMouseUp);
+      };
+    }
+  }, [isDragging, handleMouseMove, handleMouseUp]);
+
+  // ✅ FIXED: Fetch artifact - ensure all dependencies are always defined
+  useEffect(() => {
+    // Guard clause: don't run if we don't have the required data
+    console.log('🎯 VannaArtifactDisplay useEffect - filename:', filename);
+    
+    if (!filename || !userId || !sessionId) {
+      setImageUrl(null);
+      setError(null);
+      setIsLoading(false);
+      return;
+    }
+
+    console.log('🎬 useEffect triggered with:', { filename, userId, sessionId });
+
+    const fetchImage = async () => {
+      console.log('🚀 Starting fetchImage...');
+      setIsLoading(true);
+      setError(null);
+      
+      try {
+        const params = new URLSearchParams();
+        params.append('filename', filename);
+        params.append('user_id', userId);
+        params.append('session_id', sessionId);
+
+        const fullUrl = `/api/files?${params.toString()}`;
+        console.log('🌐 Fetching from:', fullUrl);
+
+        const response = await fetch(fullUrl);
+        console.log('📊 Response status:', response.status);
+        
+        if (!response.ok) {
+          let errData;
+          try {
+            errData = await response.json();
+            console.error('❌ Error data:', errData);
+          } catch (parseError) {
+            errData = { detail: `Error: ${response.statusText}` };
+          }
+          throw new Error(errData.detail || `Error fetching artifact: ${response.statusText}`);
+        }
+
+        const responseData = await response.json();
+        console.log('📦 Response data:', {
+          mime_type: responseData.mime_type,
+          data_length: responseData.data?.length || 0
+        });
+
+        const { mime_type, data } = responseData;
+
+        if (!mime_type || !data) {
+          throw new Error("Invalid artifact response from API");
+        }
+
+        // Handle different file types
+        if (mime_type.startsWith('image/')) {
+          console.log('🖼️ Processing image artifact...');
+          let base64Data = data;
+          if (typeof data === 'object' && data.type === 'Buffer') {
+            base64Data = btoa(String.fromCharCode(...new Uint8Array(data.data)));
+          }
+          const dataUrl = `data:${mime_type};base64,${base64Data}`;
+          setImageUrl(dataUrl);
+          console.log('✅ Image loaded successfully');
+        } else if (mime_type === 'text/html') {
+          console.log('📄 Processing HTML artifact...');
+          const htmlContent = atob(data);
+          const blob = new Blob([htmlContent], { type: 'text/html' });
+          const blobUrl = URL.createObjectURL(blob);
+          setImageUrl(blobUrl);
+          console.log('✅ HTML loaded successfully');
+        } else {
+          throw new Error(`Unsupported file type: ${mime_type}`);
+        }
+
+      } catch (err) {
+        console.error("❌ Error in fetchImage:", err);
+        setError(err instanceof Error ? err.message : "An unknown error occurred");
+        setImageUrl(null);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchImage();
+    
+    // Cleanup
+    return () => {
+      if (imageUrl && imageUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(imageUrl);
+      }
+    };
+  }, [filename, userId, sessionId]); // ✅ All dependencies are always defined (strings)
+
+  // Minimized button
+  if (!isOpen) {
+    if (!isLoading && !imageUrl && !error) return null;
+
+    return (
+      <button
+        onClick={() => setIsOpen(true)}
+        className="fixed bottom-4 left-44 z-50 bg-blue-600 hover:bg-blue-700 text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-2 transition-all duration-200 hover:scale-105"
+      >
+        <svg 
+          className="w-5 h-5"
+          fill="none" 
+          stroke="currentColor" 
+          viewBox="0 0 24 24" 
+        >
+          <path 
+            strokeLinecap="round" 
+            strokeLinejoin="round" 
+            strokeWidth={2} 
+            d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" 
+          />
+        </svg>
+        <span className="font-semibold">Generated Chart</span>
+        {isLoading && (
+          <span className="bg-blue-800 px-2 py-0.5 rounded text-xs">
+            Loading...
+          </span>
+        )}
+        {error && (
+          <span className="bg-red-800 px-2 py-0.5 rounded text-xs">
+            Error
+          </span>
+        )}
+      </button>
     );
+  }
+
+  // Don't render if nothing to show
+  if (!filename && !isLoading && !error) {
+    return null;
+  }
+
+  // Full draggable overlay
+  return (
+    <div
+      className="fixed z-50 w-full max-w-lg"
+      style={{
+        left: `${position.x}px`,
+        top: `${position.y}px`,
+        cursor: isDragging ? 'grabbing' : 'default'
+      }}
+      onMouseDown={handleMouseDown}
+    >
+      <div className="bg-white rounded-lg shadow-2xl border border-gray-200 overflow-hidden">
+        <div className="drag-handle bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-3 flex items-center justify-between cursor-grab active:cursor-grabbing">
+          <h2 className="text-white font-semibold flex items-center gap-2 select-none">
+            <svg 
+              className="w-5 h-5"
+              fill="none" 
+              stroke="currentColor" 
+              viewBox="0 0 24 24" 
+            >
+              <path 
+                strokeLinecap="round" 
+                strokeLinejoin="round" 
+                strokeWidth={2} 
+                d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" 
+              />
+            </svg>
+            Generated Chart
+            <span className="text-xs text-blue-200 font-normal ml-2">(drag to move)</span>
+          </h2>
+          <button
+            onClick={() => setIsOpen(false)}
+            className="text-white hover:bg-white/20 rounded-full p-1 transition-colors duration-200"
+          >
+            <svg
+              className="w-5 h-5"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
+            </svg>
+          </button>
+        </div>
+
+        <div className="max-h-[60vh] overflow-y-auto p-4 space-y-3">
+          {isLoading && (
+            <div className="flex justify-center items-center h-48">
+              <svg className="animate-spin h-8 w-8 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+              <p className="ml-3 text-gray-700">Loading chart...</p>
+            </div>
+          )}
+
+          {error && (
+            <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-center">
+              <h3 className="font-semibold text-red-800 text-sm mb-1">
+                Failed to load chart
+              </h3>
+              <p className="text-xs text-red-700">{error}</p>
+            </div>
+          )}
+
+          {imageUrl && !isLoading && (
+            <>
+              {(filename?.endsWith('.html') || imageUrl.startsWith('blob:')) ? (
+                <iframe
+                  src={imageUrl}
+                  title="Generated Chart"
+                  className="w-full h-96 rounded-lg border border-gray-200 shadow-sm"
+                  sandbox="allow-scripts allow-same-origin"
+                />
+              ) : (
+                <img 
+                  src={imageUrl} 
+                  alt="Generated Chart Artifact"
+                  className="w-full h-auto rounded-lg border border-gray-200 shadow-sm"
+                />
+              )}
+            </>
+          )}
+
+          <div className="text-xs text-gray-500 text-center">
+            Artifact: {filename || "None"}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+// Agent State Renderer (for sidebar display)
+function AgentStateRenderer() {
+  useCoAgentStateRender<AgentState>({
+    name: "data_agent",
+    render: ({ state }) => {
+      const currentId = state?.vanna_conversations?.current_id;
+      const currentConversation = currentId
+        ? state?.vanna_conversations?.conversations?.[currentId]
+        : null;
+
+      if (!currentConversation) {
+        return <div>Conversation is empty</div>;
+      }
+
+      return (
+        <div className="p-3 bg-gradient-to-br from-purple-50 to-blue-50 rounded-lg border border-purple-200 mb-2">
+          <div className="font-semibold text-purple-900 text-sm mb-1">
+            🤖 Agent Processing
+          </div>
+
+          {currentConversation.question && (
+            <div className="text-xs text-gray-700 mb-2">
+              <strong>Q:</strong> {currentConversation.question}
+            </div>
+          )}
+
+          {/* Show processing steps */}
+          <div className="space-y-1">
+            {currentConversation.steps?.["1_sql_generated"] && (
+              <div className="flex items-center gap-2 text-xs">
+                <span className="w-2 h-2 bg-blue-500 rounded-full"></span>
+                <span>SQL Generated</span>
+              </div>
+            )}
+            {currentConversation.steps?.["2_sql_executed"] && (
+              <div className="flex items-center gap-2 text-xs">
+                <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+                <span>
+                  Query Executed ({currentConversation.steps["2_sql_executed"].row_count ?? 0} rows)
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    },
+  });
+
+  return null;
+}
+
+export default function YourApp() {
+  return (
+    <div className="h-screen w-full flex relative">
+      {/* Main content area */}
+      <div className="flex-1 flex flex-col overflow-auto">
+        <AgentStateRenderer />
+        
+        <div className="flex-1">
+          <Dashboard />
+        </div>
+      </div>
+
+      {/* Draggable overlay display */}
+      <VannaStateDisplay />
+      <VannaArtifactDisplay />
+      {/* Sidebar */}
+      <div style={
+        {
+          "--copilot-kit-primary-color": "#ffffffff",
+          "--copilot-kit-background-color": "#222222",
+          "--copilot-kit-contrast-color": "#000000ff",
+          "--copilot-kit-secondary-color": "#c9c9c9ff",
+          "--copilot-kit-secondary-contrast-color": "#ffffffff",
+          "--copilot-kit-separator-color": "#878787ff",
+          "--copilot-kit-muted-color": "#ffffffff",
+          "--copilot-kit-error-background": "#222222",
+        } as CopilotKitCSSProperties
+      }>
+        <CopilotSidebar
+          labels={{
+            title: "Manufacturing Data Agent",
+            initial: "You are now connected to a manufacturing data agent.",
+          }}
+          AssistantMessage={CustomAssistantMessage}
+          UserMessage={CustomUserMessage}
+        />
+      </div>
+    </div>
+  );
 }

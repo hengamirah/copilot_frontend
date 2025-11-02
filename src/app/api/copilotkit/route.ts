@@ -1,4 +1,3 @@
-// app/api/copilotkit/route.ts
 import {
   CopilotRuntime,
   ExperimentalEmptyAdapter,
@@ -9,34 +8,37 @@ import { NextRequest } from "next/server";
 
 const serviceAdapter = new ExperimentalEmptyAdapter();
 
-const runtime = new CopilotRuntime({
-  agents: {
-    "data_agent": new HttpAgent({ 
-      url: "http://localhost:8000/api/agent",
-      // Add timeout to see if that's the issue
-      // timeout: 30000, // 30 seconds
-    }),
-  }
-});
-
 export const POST = async (req: NextRequest) => {
-  try {
-    console.log("CopilotKit API called");
-    
-    const { handleRequest } = copilotRuntimeNextJSAppRouterEndpoint({
-      runtime,
-      serviceAdapter,
-      endpoint: "/api/copilotkit",
-    });
+  // Extract userId from the incoming request
+  // You can get it from headers, auth token, or query params
+  let userId = req.headers.get("authorization")?.replace("Bearer ", "") 
 
-    const response = await handleRequest(req);
-    console.log("Response generated successfully");
-    return response;
-  } catch (error) {
-    console.error("CopilotKit API error:", error);
-    return new Response(
-      JSON.stringify({ error: error.message, stack: error.stack }), 
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+  console.log("userId: ", userId)
+
+  if (!userId) {
+    return new Response("Unauthorized: userId is missing", { status: 401 });
   }
+  
+  // Create a new HttpAgent instance with the dynamic userId in headers
+  const dataAgent = new HttpAgent({
+    url: "http://localhost:8000/api/agent",
+    headers: {
+      "X-User-Id": userId
+    }
+  });
+
+  // Create runtime with the agent that has the userId header
+  const runtime = new CopilotRuntime({
+    agents: {
+      "data_agent": dataAgent,
+    }
+  });
+
+  const { handleRequest } = copilotRuntimeNextJSAppRouterEndpoint({
+    runtime,
+    serviceAdapter,
+    endpoint: "/api/copilotkit",
+  });
+
+  return handleRequest(req);
 };

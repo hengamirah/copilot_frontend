@@ -19,6 +19,10 @@ pnpm dev
 bun dev
 ```
 
+## Current Limitation
+- while the agent is aware of the conversation history based on the same thread id, the copilotsidebar is not able to render the full conversation history
+implement auth for frontend 
+
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
