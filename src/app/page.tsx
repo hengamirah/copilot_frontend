@@ -6,14 +6,15 @@ import {
   AssistantMessageProps,
   Markdown,
   useChatContext,
-  UserMessageProps
+  UserMessageProps,
+  CopilotKitCSSProperties, 
+  useCopilotChatSuggestions
 } from "@copilotkit/react-ui";
 import { useCoAgent, useCoAgentStateRender } from "@copilotkit/react-core";
-import { CopilotKitCSSProperties } from "@copilotkit/react-ui";
 import Dashboard from "./component/dashboard";
 import React, {useEffect} from 'react';
-import { CopilotChat, CopilotPopup } from "@copilotkit/react-ui";
 // import { useCopilotChatHeadless_components } from "@copilotkit/react-core";
+
 import { useState } from 'react';
 import { Components } from 'react-markdown'; 
 import { useSession } from "./context/SessionContext";
@@ -62,6 +63,7 @@ const CustomAssistantMessage = (props: AssistantMessageProps) => {
   const { message, isLoading, rawData } = props;
   const messageStyles = "px-4 rounded-xl pt-2 mb-5";
   const [isStateOpen, setIsStateOpen] = useState(false);
+
 
   // Custom markdown components with overflow handling
   const markdownComponents = {
@@ -168,6 +170,7 @@ const CustomUserMessage = (props: UserMessageProps) => {
 
 // Replace your VannaStateDisplay function with this optimized version:
 
+
 function VannaStateDisplay() {
   const { state } = useCoAgent<AgentState>({
     name: "data_agent",
@@ -178,6 +181,20 @@ function VannaStateDisplay() {
       }
     }
   });
+
+  useCopilotChatSuggestions(
+    {
+      instructions: `Suggest 1-2 follow-up questions the user might ask next based on the conversation context. 
+      Suggestions should be specific, actionable queries about energy consumption, power demand, equipment performance, or electrical quality.
+      Examples:
+      - "What was the total energy consumption for [site] last month?"
+      - "Which site had the highest energy usage in [time period]?"
+      - "Show me the daily energy consumption trend for [equipment] over the past week"`,
+      minSuggestions: 1,
+      maxSuggestions: 2,
+    },
+    [state?.vanna_conversations?.current_id], 
+  );
 
   const [isOpen, setIsOpen] = useState(true);
   const [position, setPosition] = useState({ x: 100, y: 20 });
@@ -231,6 +248,13 @@ function VannaStateDisplay() {
     }
   }, [isDragging, handleMouseMove, handleMouseUp]);
 
+  React.useEffect(() => {
+    console.log('🎯 Chat suggestions state:', {
+      currentId: state?.vanna_conversations?.current_id,
+      hasConversations: !!state?.vanna_conversations?.conversations,
+    });
+  }, [state?.vanna_conversations?.current_id]);
+  
   if (!currentConversation) {
     return null;
   }

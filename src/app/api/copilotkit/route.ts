@@ -1,37 +1,34 @@
 import {
   CopilotRuntime,
-  ExperimentalEmptyAdapter,
+  GoogleGenerativeAIAdapter,
   copilotRuntimeNextJSAppRouterEndpoint,
 } from "@copilotkit/runtime";
 import { HttpAgent } from "@ag-ui/client";
 import { NextRequest } from "next/server";
 
-const serviceAdapter = new ExperimentalEmptyAdapter();
-
-export const POST = async (req: NextRequest) => {
-  // Extract userId from the incoming request
-  // You can get it from headers, auth token, or query params
-  let userId = req.headers.get("authorization")?.replace("Bearer ", "") 
-
-  console.log("userId: ", userId)
+export async function POST(req: NextRequest) {
+  const userId = req.headers.get("authorization")?.replace("Bearer ", "");
 
   if (!userId) {
     return new Response("Unauthorized: userId is missing", { status: 401 });
   }
-  
-  // Create a new HttpAgent instance with the dynamic userId in headers
+
+  const serviceAdapter = new GoogleGenerativeAIAdapter({
+    model: "gemini-2.5-flash",
+    apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY || "AIzaSyAwirkRjI6FMtrnGgu8t1Fgyq5zb0CfSWI",
+  });
+
   const dataAgent = new HttpAgent({
     url: "http://localhost:8000/api/agent",
     headers: {
-      "X-User-Id": userId
-    }
+      "X-User-Id": userId,
+    },
   });
 
-  // Create runtime with the agent that has the userId header
   const runtime = new CopilotRuntime({
     agents: {
-      "data_agent": dataAgent,
-    }
+      data_agent: dataAgent,
+    },
   });
 
   const { handleRequest } = copilotRuntimeNextJSAppRouterEndpoint({
@@ -41,4 +38,4 @@ export const POST = async (req: NextRequest) => {
   });
 
   return handleRequest(req);
-};
+}
