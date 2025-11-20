@@ -184,14 +184,45 @@ function VannaStateDisplay() {
 
   useCopilotChatSuggestions(
     {
-      instructions: `Suggest 1-2 follow-up questions the user might ask next based on the conversation context. 
-      Suggestions should be specific, actionable queries about energy consumption, power demand, equipment performance, or electrical quality.
-      Examples:
-      - "What was the total energy consumption for [site] last month?"
-      - "Which site had the highest energy usage in [time period]?"
-      - "Show me the daily energy consumption trend for [equipment] over the past week"`,
-      minSuggestions: 1,
-      maxSuggestions: 2,
+      instructions: `Select 2-3 relevant questions from the lsit below for user based on the conversation context. 
+      Selection:
+      1. Energy Consumption Analysis
+        - "What was the total energy consumption for site-1 last month?"
+        - "Which site had the highest energy usage in July 2025?"
+        - "Show me the daily energy consumption trend for pminc1 over the past week"
+        - "Compare energy consumption between site-1 and site-2 for Q2 2025"
+      2. Power Demand & Load Analysis
+        - "What was the peak power demand at site-1 yesterday?"
+        - "Show me the hourly power consumption pattern for the last 7 days"
+        - "When does site-2 typically experience peak electrical load?"
+        - "What is the load factor for pminc2 over the past month?"
+      3. Chiller Performance
+        - "What is the average temperature differential (ΔT) for chiller ch2 this week?"
+        - "Which chiller is operating most efficiently based on supply/return temperatures?"
+        - "Show me the chiller water flow rate trends over the past 24 hours"
+        - "Has the chiller supply temperature been within the 6-8°C setpoint range?"
+      4. Electrical Quality
+        - "Is there any phase imbalance in pminc1?"
+        - "Show me the power factor trends for all power meters"
+        - "Are there any voltage stability issues at site-1?"
+        - "What is the current load on each phase of pminc2?"
+      5. Anomaly Detection & Diagnostics
+        - "Why did power consumption spike at 3am yesterday?"
+        - "Are there any unusual patterns in the chiller flow rates?"
+        - "Which equipment had the most downtime last week?"
+        - "Did any meter readings fall outside normal ranges?"
+      6. Efficiency & Optimization
+        - "What is the energy efficiency of our chiller system?"
+        - "How much energy could we save by improving power factor to 0.95?"
+        - "What are the operating hours for each chiller?"
+        - "Which time periods have the lowest power costs based on consumption patterns?"
+      7. Comparative Analysis
+        - "Compare the energy efficiency across all sites"
+        - "How does current week's consumption compare to the same week last year?"
+        - "Which site has the most stable voltage supply?"
+        - "What is the performance difference between ch2 and ch3 chillers?"`,
+      minSuggestions: 2,
+      maxSuggestions: 3,
     },
     [state?.vanna_conversations?.current_id], 
   );
