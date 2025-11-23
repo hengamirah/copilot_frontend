@@ -103,6 +103,7 @@ const CustomAssistantMessage = (props: AssistantMessageProps) => {
           )}
         </div>
 
+        {/*
         {rawData?.toolCalls && rawData.toolCalls.length > 0 && (
           <div className="mt-2 p-3 bg-gray-100 rounded-lg border border-gray-300 cursor-pointer">
             <div
@@ -128,7 +129,9 @@ const CustomAssistantMessage = (props: AssistantMessageProps) => {
             )}
           </div>
         )}
+        */}
 
+        {/*
         {rawData?.state && (
           <div className="mt-2 p-3 bg-gray-100 rounded-lg border border-gray-300 cursor-pointer">
             <div
@@ -150,6 +153,7 @@ const CustomAssistantMessage = (props: AssistantMessageProps) => {
             )}
           </div>
         )}
+        */}
         {isLoading && icons.spinnerIcon}
       </div>
     </div>
@@ -184,7 +188,7 @@ function VannaStateDisplay() {
 
   useCopilotChatSuggestions(
     {
-      instructions: `Select 2-3 relevant questions from the lsit below for user based on the conversation context. 
+      instructions: `Select 7 relevant questions from the lsit below for user based on the conversation context. 
       Selection:
       1. Energy Consumption Analysis
         - "What was the total energy consumption for site-1 last month?"
@@ -192,7 +196,7 @@ function VannaStateDisplay() {
         - "Show me the daily energy consumption trend for pminc1 over the past week"
         - "Compare energy consumption between site-1 and site-2 for Q2 2025"
       2. Power Demand & Load Analysis
-        - "What was the peak power demand at site-1 yesterday?"
+        - "What was the peak power demand at site-1 last month?"
         - "Show me the hourly power consumption pattern for the last 7 days"
         - "When does site-2 typically experience peak electrical load?"
         - "What is the load factor for pminc2 over the past month?"
@@ -207,7 +211,7 @@ function VannaStateDisplay() {
         - "Are there any voltage stability issues at site-1?"
         - "What is the current load on each phase of pminc2?"
       5. Anomaly Detection & Diagnostics
-        - "Why did power consumption spike at 3am yesterday?"
+        - "Why did power consumption spike at 3am last month?"
         - "Are there any unusual patterns in the chiller flow rates?"
         - "Which equipment had the most downtime last week?"
         - "Did any meter readings fall outside normal ranges?"
@@ -221,8 +225,8 @@ function VannaStateDisplay() {
         - "How does current week's consumption compare to the same week last year?"
         - "Which site has the most stable voltage supply?"
         - "What is the performance difference between ch2 and ch3 chillers?"`,
-      minSuggestions: 2,
-      maxSuggestions: 3,
+      minSuggestions: 5,
+      maxSuggestions: 10,
     },
     [state?.vanna_conversations?.current_id], 
   );
